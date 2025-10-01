@@ -31,6 +31,6 @@ struct User: ParseUser {
     // Your custom properties.
 
     var lastPostedDate: Date?
-
+    var hasUploadedPhoto: Bool? // restrict feed visibility
 
 }

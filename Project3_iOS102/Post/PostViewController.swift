@@ -13,7 +13,9 @@ import PhotosUI
 // TODO: Pt 1 - Import Parse Swift
 import ParseSwift
 
-class PostViewController: UIViewController {
+import CoreLocation
+
+class PostViewController: UIViewController, CLLocationManagerDelegate {
 
     // MARK: Outlets
     @IBOutlet weak var shareButton: UIBarButtonItem!
@@ -21,9 +23,20 @@ class PostViewController: UIViewController {
     @IBOutlet weak var previewImageView: UIImageView!
 
     private var pickedImage: UIImage?
+    
+    private let locationManager = CLLocationManager()
+    private var currentLocation: CLLocation?
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        locationManager.delegate = self
+        locationManager.requestWhenInUseAuthorization()
+        locationManager.startUpdatingLocation()
+    }
+    
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        currentLocation = locations.last
+        locationManager.stopUpdatingLocation()
     }
 
     @IBAction func onPickedImageTapped(_ sender: UIBarButtonItem) {
@@ -77,6 +90,14 @@ class PostViewController: UIViewController {
 
         // Set the user as the current user
         post.user = User.current
+        
+        // Add location coordinates to post
+        if let location = currentLocation {
+            post.latitude = location.coordinate.latitude
+            post.longitude = location.coordinate.longitude
+        } else {
+            print("⚠️ No location available to save.")
+        }
 
         // Save post (async)
         post.save { [weak self] result in
@@ -92,6 +113,7 @@ class PostViewController: UIViewController {
 
                         // Update the `lastPostedDate` property on the user with the current date.
                         currentUser.lastPostedDate = Date()
+                        currentUser.hasUploadedPhoto = true
 
                         // Save updates to the user (async)
                         currentUser.save { [weak self] result in

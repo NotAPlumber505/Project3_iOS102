@@ -8,9 +8,11 @@
 import Foundation
 
 extension DateFormatter {
-    static var postFormatter: DateFormatter = {
+    static let postFormatter: DateFormatter = {
         let formatter = DateFormatter()
-        formatter.dateStyle = .full
+        formatter.dateFormat = "MMM d, yyyy 'at' h:mm a"
+        formatter.locale = Locale(identifier: "en_US_POSIX")
         return formatter
     }()
 }
+

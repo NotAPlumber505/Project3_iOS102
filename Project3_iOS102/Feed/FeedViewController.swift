@@ -9,7 +9,7 @@ import UIKit
 
 // TODO: P1 1 - Import Parse Swift
 import ParseSwift
-
+import Foundation
 class FeedViewController: UIViewController {
 
     @IBOutlet weak var tableView: UITableView!
@@ -38,6 +38,12 @@ class FeedViewController: UIViewController {
 
         queryPosts()
     }
+    
+    func showAlert(title: String = "Error", description: String) {
+        let alert = UIAlertController(title: title, message: description, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default))
+        present(alert, animated: true)
+    }
 
     private func queryPosts(completion: (() -> Void)? = nil) {
         // TODO: Pt 1 - Query Posts
@@ -51,6 +57,21 @@ class FeedViewController: UIViewController {
         
         // Get the date for yesterday. Adding (-1) day is equivalent to subtracting a day.
         // NOTE: `Date()` is the date and time of "right now".
+        
+        guard let currentUser = User.current else {
+            showAlert(description: "User not logged in.")
+            completion?()
+            return
+        }
+
+        // Check if the user has uploaded a post
+        guard currentUser.hasUploadedPhoto == true else {
+            self.posts = [] // Clear feed
+            showAlert(title: "Upload Required", description: "Upload a photo to unlock the feed.")
+            completion?()
+            return
+        }
+        
         let yesterdayDate = Calendar.current.date(byAdding: .day, value: (-1), to: Date())!
                            
         let query = Post.query()
@@ -64,7 +85,22 @@ class FeedViewController: UIViewController {
             switch result {
             case .success(let posts):
                 // Update the local posts property with fetched posts
-                self?.posts = posts
+                guard let self = self else { return }
+
+                // Filter based on user's last post date
+                if let userLastPostDate = currentUser.lastPostedDate {
+                    let filtered = posts.filter { post in
+                    guard let postDate = post.createdAt else { return false }
+                    let timeDiff = abs(postDate.timeIntervalSince(userLastPostDate))
+                    return timeDiff <= TimeConstants.secondsInDay
+                }
+
+                self.posts = filtered
+                } else {
+                    self.posts = []
+                    self.showAlert(description: "No recent post data available.")
+                }
+                
             case .failure(let error):
                 self?.showAlert(description: error.localizedDescription)
             }
@@ -98,7 +134,9 @@ class FeedViewController: UIViewController {
     }
 }
 
+// MARK: - UITableViewDataSource
 extension FeedViewController: UITableViewDataSource {
+    
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         posts.count
     }
@@ -107,9 +145,48 @@ extension FeedViewController: UITableViewDataSource {
         guard let cell = tableView.dequeueReusableCell(withIdentifier: "PostCell", for: indexPath) as? PostCell else {
             return UITableViewCell()
         }
-        cell.configure(with: posts[indexPath.row])
+        let post = posts[indexPath.row]
+        cell.configure(with: post)
+        cell.delegate = self // ✅ Set delegate for comment handling
         return cell
     }
 }
 
-extension FeedViewController: UITableViewDelegate { }
+// MARK: - UITableViewDelegate
+extension FeedViewController: UITableViewDelegate {
+    // (Leave empty or add row selection logic later if needed)
+}
+
+// MARK: - PostCellDelegate
+extension FeedViewController: PostCellDelegate {
+    
+    func postCellDidTapComment(_ cell: PostCell, post: Post) {
+        let alert = UIAlertController(title: "Add Comment", message: nil, preferredStyle: .alert)
+        alert.addTextField { textField in
+            textField.placeholder = "Enter your comment..."
+        }
+        
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+
+        alert.addAction(UIAlertAction(title: "Post", style: .default) { _ in
+            guard let text = alert.textFields?.first?.text, !text.isEmpty else { return }
+
+            var comment = Comment()
+            comment.user = User.current
+            comment.post = post
+            comment.text = text
+            
+            comment.save { result in
+                switch result {
+                case .success:
+                    print("✅ Comment saved")
+                    self.queryPosts() // 🔁 Refresh feed to update comment
+                case .failure(let error):
+                    self.showAlert(title: "Error", description: error.localizedDescription)
+                }
+            }
+        })
+
+        present(alert, animated: true)
+    }
+}
