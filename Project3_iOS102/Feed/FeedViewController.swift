@@ -85,6 +85,11 @@ class FeedViewController: UIViewController {
             switch result {
             case .success(let posts):
                 // Update the local posts property with fetched posts
+                print("Fetched posts: \(posts)")
+                for p in posts {
+                            print("Post \(p.objectId ?? "") user: \(String(describing: p.user?.username))")
+                        }
+                self?.posts = posts
                 guard let self = self else { return }
 
                 // Filter based on user's last post date
@@ -102,6 +107,7 @@ class FeedViewController: UIViewController {
                 }
                 
             case .failure(let error):
+                print("❌ Post fetch error: \(error)")
                 self?.showAlert(description: error.localizedDescription)
             }
 
@@ -154,13 +160,13 @@ extension FeedViewController: UITableViewDataSource {
 
 // MARK: - UITableViewDelegate
 extension FeedViewController: UITableViewDelegate {
-    // (Leave empty or add row selection logic later if needed)
 }
 
 // MARK: - PostCellDelegate
 extension FeedViewController: PostCellDelegate {
     
     func postCellDidTapComment(_ cell: PostCell, post: Post) {
+        print("🗨️ Delegate got tap for post \(post.objectId ?? "nil")")
         let alert = UIAlertController(title: "Add Comment", message: nil, preferredStyle: .alert)
         alert.addTextField { textField in
             textField.placeholder = "Enter your comment..."
